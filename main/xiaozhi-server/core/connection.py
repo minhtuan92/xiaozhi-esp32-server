@@ -163,7 +163,9 @@ class ConnectionHandler:
         self.system_introduced_speakers = set()  # 已在 system 注入过身份的说话人，控制 system 身份只首轮出现
 
         # llm相关变量
-        self.dialogue = Dialogue()
+        self.dialogue = Dialogue(
+            max_history_turns=int(self.config.get("max_history_turns") or 0)
+        )
 
         # tts相关变量
         self.sentence_id = None

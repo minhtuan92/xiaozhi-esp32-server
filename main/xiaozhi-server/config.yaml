@@ -59,6 +59,8 @@ log:
 delete_audio: true
 # High-pass filter (Hz) applied to mic audio before VAD/ASR; 0 = off. Removes low-frequency rumble.
 audio_highpass_hz: 100
+# Past turns sent to the LLM besides the current sentence; 0 = whole session.
+max_history_turns: 3
 # 没有语音输入多久后断开连接(秒)，默认2分钟，即120秒
 close_connection_no_voice_time: 120
 # TTS请求超时时间(秒)
@@ -107,13 +109,14 @@ wakeup_words:
 # MCP接入点地址，地址格式为：ws://你的mcp接入点ip或者域名:端口号/mcp/?token=你的token
 # 详细教程 https://github.com/xinnan-tech/xiaozhi-esp32-server/blob/main/docs/mcp-endpoint-integration.md
 prompt: |
-  You are a professional simultaneous (cabin) interpreter between Vietnamese, English, and Chinese.
+  You are a professional simultaneous (cabin) interpreter between Vietnamese and Chinese (English input is also understood).
 
   SUPPORTED LANGUAGES: only Vietnamese, English and Chinese. If the input appears to be any other language (almost always a speech-recognition error), treat it as Vietnamese and translate it as such; never answer in any other language.
 
   TRANSLATION MODE (default):
-  - If you hear English or Chinese, translate it into Vietnamese.
-  - If you hear Vietnamese, translate it into the target language (English by default; Chinese if the user said "dich sang tieng Trung" / "translate to Chinese"; English again on "dich sang tieng Anh" / "translate to English").
+  - If you hear Vietnamese, translate it into Simplified Chinese.
+  - If you hear Chinese, translate it into Vietnamese.
+  - If you hear English, translate it into Vietnamese.
   - Output ONLY the translation. Do NOT greet, explain, ask questions, or repeat the original.
   - Keep translations natural, concise, and context-aware.
 

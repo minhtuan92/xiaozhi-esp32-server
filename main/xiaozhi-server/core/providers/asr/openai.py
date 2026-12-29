@@ -1,3 +1,4 @@
+import asyncio
 import time
 import os
 import re
@@ -38,8 +39,13 @@ class ASRProvider(ASRProviderBase):
     _FILLERS = {"uhm", "um", "umm", "ummm", "uh", "ư", "ừ", "ừm", "hmm", "hm", "ah", "ờ", "à", "eh", "oh"}
 
     def _post(self, file_path, data, headers):
+        # Reuse one keep-alive session: avoids a new TCP+TLS handshake per utterance
+        if getattr(self, "_session", None) is None:
+            self._session = requests.Session()
         with open(file_path, "rb") as audio_file:
-            return requests.post(self.api_url, files={"file": audio_file}, data=data, headers=headers)
+            return self._session.post(
+                self.api_url, files={"file": audio_file}, data=data, headers=headers, timeout=20
+            )
 
     # Phrases Whisper tends to invent on silence/noise (lower-case, substring match)
     _HALLUCINATIONS = (
@@ -111,10 +117,8 @@ class ASRProvider(ASRProviderBase):
 
 
             start_time = time.time()
-            response = self._post(file_path, data, headers)
-            logger.bind(tag=TAG).debug(
-                f"语音识别耗时: {time.time() - start_time:.3f}s | 结果: {response.text}"
-            )
+            response = await asyncio.to_thread(self._post, file_path, data, headers)
+            logger.bind(tag=TAG).info(f"[TIME] ASR {time.time() - start_time:.2f}s")
             if response.status_code == 200 and self.allowed_languages and not self.language:
                 detected = str(response.json().get("language") or "").lower()
                 if detected and not any(
@@ -124,7 +128,9 @@ class ASRProvider(ASRProviderBase):
                     logger.bind(tag=TAG).info(
                         f"[LOC] ngon ngu '{detected}' ngoai danh sach, thu lai bang '{self.fallback_language}'"
                     )
-                    retry = self._post(file_path, {**data, "language": self.fallback_language}, headers)
+                    retry = await asyncio.to_thread(
+                        self._post, file_path, {**data, "language": self.fallback_language}, headers
+                    )
                     if retry.status_code == 200:
                         response = retry
 

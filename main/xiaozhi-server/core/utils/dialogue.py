@@ -23,8 +23,10 @@ class Message:
 
 
 class Dialogue:
-    def __init__(self):
+    def __init__(self, max_history_turns: int = 0):
         self.dialogue: List[Message] = []
+        # Past turns sent to the LLM besides the current one; 0 = unlimited
+        self.max_history_turns = max_history_turns
         # 获取当前时间
         self.current_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -91,6 +93,18 @@ class Dialogue:
 
         return result
 
+    def _limit_history(self, messages: List[Message]) -> List[Message]:
+        """Keep the current turn plus the last max_history_turns turns.
+
+        Cuts only at a user message, so tool_calls and their results stay together.
+        """
+        if self.max_history_turns <= 0:
+            return messages
+        user_indexes = [i for i, m in enumerate(messages) if m.role == "user"]
+        if len(user_indexes) <= self.max_history_turns + 1:
+            return messages
+        return messages[user_indexes[-(self.max_history_turns + 1)]:]
+
     def get_llm_dialogue_with_memory(
             self, memory_str: str = None, voiceprint_config: dict = None,
             current_speaker: str = None,
@@ -156,7 +170,9 @@ class Dialogue:
 
         # 第三段：实际对话历史（不含 few-shot）
         actual_messages = [m for m in non_system_messages if not m.is_temporary]
-        complete_actual = self._ensure_tool_calls_complete(actual_messages)
+        complete_actual = self._ensure_tool_calls_complete(
+            self._limit_history(actual_messages)
+        )
         for m in complete_actual:
             self.getMessages(m, dialogue)
 
